@@ -5,18 +5,19 @@
 //
 // Refusing is the part worth copying. A tool that quietly accepts a bad value
 // produces a wrong number somewhere downstream and no way to find out where.
-import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:mcp_server/mcp_server.dart';
 
 void main(List<String> args) async {
+  // Relative paths below are the server folder's, wherever the server is started from.
+  Directory.current = File.fromUri(Platform.script).parent.parent;
   var waiting = 3;
 
   const config = McpServerConfig(
     name: 'Course',
-    version: '1.0.0',
+    version: '1.0.1',
     capabilities: ServerCapabilities(tools: ToolsCapability(listChanged: true)),
   );
   final server = McpServer.createServer(config);
@@ -57,5 +58,8 @@ void main(List<String> args) async {
   final transport = McpServer.createStdioTransport().get();
   server.connect(transport);
   stderr.writeln('course step3: up, 1 tool that refuses');
-  await Completer<void>().future;
+  // A stdio server lives as long as its client: when the client closes
+  // the connection, the process ends with it.
+  await transport.onClose;
+  exit(0);
 }

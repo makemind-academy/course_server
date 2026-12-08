@@ -3,10 +3,11 @@
 // Up to step 4 the count lived in a variable, which means it lived exactly as
 // long as the process. Pull the plug on the desk and the queue is gone.
 //
-// This step writes it down. The whole file is rewritten on every change, which
-// is the least clever way to do it and the easiest to reason about: there is
-// never a half-written record, because the write either happened or it did not.
-import 'dart:async';
+// This step writes it down. The whole record is rewritten on every change,
+// which is the least clever way to do it and the easiest to reason about. It is
+// written to a temporary file first and then renamed over the old one. A rename
+// within one folder replaces the file in a single step, so a reader finds
+// either the old record or the new one, never a half-written one.
 import 'dart:convert';
 import 'dart:io';
 
@@ -21,15 +22,20 @@ int _load() {
   return (m['waiting'] as num).toInt();
 }
 
-void _save(int waiting) =>
-    File(_statePath).writeAsStringSync(jsonEncode({'waiting': waiting}));
+void _save(int waiting) {
+  final tmp = File('$_statePath.tmp')
+    ..writeAsStringSync(jsonEncode({'waiting': waiting}), flush: true);
+  tmp.renameSync(_statePath);
+}
 
 void main(List<String> args) async {
+  // Relative paths below are the server folder's, wherever the server is started from.
+  Directory.current = File.fromUri(Platform.script).parent.parent;
   var waiting = _load();
 
   const config = McpServerConfig(
     name: 'Course',
-    version: '1.0.0',
+    version: '1.0.1',
     capabilities: ServerCapabilities(
       tools: ToolsCapability(listChanged: true),
       resources: ResourcesCapability(listChanged: true),
@@ -94,5 +100,8 @@ void main(List<String> args) async {
   final transport = McpServer.createStdioTransport().get();
   server.connect(transport);
   stderr.writeln('course step5: up, state in $_statePath (waiting=$waiting)');
-  await Completer<void>().future;
+  // A stdio server lives as long as its client: when the client closes
+  // the connection, the process ends with it.
+  await transport.onClose;
+  exit(0);
 }

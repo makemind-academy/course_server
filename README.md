@@ -1,4 +1,6 @@
-# course-server — one server, six steps
+# course-server
+
+One server, six steps.
 
 Each article in the `mcp_server` course adds one thing, and each step is a
 complete server you can run on its own.
@@ -16,6 +18,7 @@ complete server you can run on its own.
 dart pub get
 bash verify.sh          # runs all six and checks what each one claims
 dart run bin/step6.dart # or any single step
+python3 exercise.py     # step 6 with and without resources/subscribe
 ```
 
 Nothing here depends on a path outside this folder.

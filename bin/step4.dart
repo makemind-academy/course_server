@@ -7,7 +7,6 @@
 // It is read from disk on every request rather than held in memory, because a
 // screen cached at boot is a screen you have to restart the server to change,
 // and then the claim above stops being true.
-import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -16,11 +15,13 @@ import 'package:mcp_server/mcp_server.dart';
 const _screenPath = 'ui/desk.json';
 
 void main(List<String> args) async {
+  // Relative paths below are the server folder's, wherever the server is started from.
+  Directory.current = File.fromUri(Platform.script).parent.parent;
   var waiting = 3;
 
   const config = McpServerConfig(
     name: 'Course',
-    version: '1.0.0',
+    version: '1.0.1',
     capabilities: ServerCapabilities(
       tools: ToolsCapability(listChanged: true),
       resources: ResourcesCapability(listChanged: true),
@@ -87,5 +88,8 @@ void main(List<String> args) async {
   final transport = McpServer.createStdioTransport().get();
   server.connect(transport);
   stderr.writeln('course step4: up, screen served from $_screenPath');
-  await Completer<void>().future;
+  // A stdio server lives as long as its client: when the client closes
+  // the connection, the process ends with it.
+  await transport.onClose;
+  exit(0);
 }

@@ -7,15 +7,16 @@
 // The one thing to notice is where the diagnostics go. In stdio mode stdout
 // carries JSON-RPC and nothing else, so a single stray `print` corrupts the
 // stream. Everything human-readable goes to stderr instead.
-import 'dart:async';
 import 'dart:io';
 
 import 'package:mcp_server/mcp_server.dart';
 
 void main(List<String> args) async {
+  // Relative paths below are the server folder's, wherever the server is started from.
+  Directory.current = File.fromUri(Platform.script).parent.parent;
   const config = McpServerConfig(
     name: 'Course',
-    version: '1.0.0',
+    version: '1.0.1',
     capabilities: ServerCapabilities(),
   );
   final server = McpServer.createServer(config);
@@ -24,5 +25,8 @@ void main(List<String> args) async {
   server.connect(transport);
 
   stderr.writeln('course step1: up, nothing registered');
-  await Completer<void>().future;
+  // A stdio server lives as long as its client: when the client closes
+  // the connection, the process ends with it.
+  await transport.onClose;
+  exit(0);
 }

@@ -6,7 +6,6 @@
 // That is deliberate. Notifications are not ordered, so a notification that
 // carried a value could arrive late and overwrite a newer one. Saying only
 // "this changed" and letting the reader fetch is always correct.
-import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -20,15 +19,21 @@ int _load() {
   return ((jsonDecode(f.readAsStringSync()) as Map)['waiting'] as num).toInt();
 }
 
-void _save(int w) =>
-    File(_statePath).writeAsStringSync(jsonEncode({'waiting': w}));
+void _save(int w) {
+  // Same as step 5: write a temporary file, then rename it over the record.
+  final tmp = File('$_statePath.tmp')
+    ..writeAsStringSync(jsonEncode({'waiting': w}), flush: true);
+  tmp.renameSync(_statePath);
+}
 
 void main(List<String> args) async {
+  // Relative paths below are the server folder's, wherever the server is started from.
+  Directory.current = File.fromUri(Platform.script).parent.parent;
   var waiting = _load();
 
   const config = McpServerConfig(
     name: 'Course',
-    version: '1.0.0',
+    version: '1.0.1',
     capabilities: ServerCapabilities(
       tools: ToolsCapability(listChanged: true),
       resources: ResourcesCapability(listChanged: true, subscribe: true),
@@ -106,5 +111,8 @@ void main(List<String> args) async {
   final transport = McpServer.createStdioTransport().get();
   server.connect(transport);
   stderr.writeln('course step6: up, subscribable (waiting=$waiting)');
-  await Completer<void>().future;
+  // A stdio server lives as long as its client: when the client closes
+  // the connection, the process ends with it.
+  await transport.onClose;
+  exit(0);
 }

@@ -65,7 +65,11 @@ rm -f desk-state.json
 ask step5 '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"desk.admit","arguments":{"count":2}}}' >/dev/null
 ask step5 '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"desk.state","arguments":{}}}' > captures/s5.txt
 grep -q 'waiting.*1' captures/s5.txt || die "step5: the count did not survive a restart"
-say "step5  admitted 2, process ended, a new process still reads waiting 1"
+# The claim is that no half-written record can appear: the record is written
+# to a temporary file and renamed over the old one.
+grep -q 'renameSync(_statePath)' bin/step5.dart || die "step5: the record is not replaced by a rename"
+[ -e desk-state.json.tmp ] && die "step5: a temporary file was left behind"
+say "step5  admitted 2, process ended, a new process still reads waiting 1 (written by rename)"
 
 echo "   [7/7] step6 — the notification says only that it changed"
 rm -f desk-state.json
